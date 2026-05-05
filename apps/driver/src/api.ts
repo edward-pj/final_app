@@ -52,7 +52,12 @@ export const auth = {
   requestOtp: (phone: string) =>
     api("/auth/send-otp", { method: "POST", body: { phone, country_code: "+1" }, auth: false }),
   verifyOtp: (phone: string, code: string) =>
-    api<{ token: string; worker: any; principal: any }>("/auth/verify-otp", {
+    api<{
+      token: string;
+      user: { id: string; phone: string; roles: string[]; profile_worker?: { kyc_status?: string } | null };
+      principal: any;
+      is_new: boolean;
+    }>("/auth/verify-otp", {
       method: "POST",
       body: { phone, country_code: "+1", otp: code, role: "worker", accepted_terms: true },
       auth: false,

@@ -20,6 +20,8 @@ import * as Location from "expo-location";
 import { T, Btn, Card, Pill, Row } from "../../src/components";
 import { colors, spacing, radii } from "../../src/theme";
 import { dashboard, auth } from "../../src/api";
+import { openWS } from "../../src/ws";
+import { getToken } from "../../src/api";
 
 const DEFAULT_COORDS = { latitude: 37.7749, longitude: -122.4194 };
 
@@ -35,7 +37,38 @@ export default function Dashboard() {
   const [countdown, setCountdown] = useState(15);
   const [activeTask, setActiveTask] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const pulse = useRef(new Animated.Value(1)).current;
+
+  // ── Real-time push: when the backend dispatches a booking specifically to
+  //    this driver, pop the offer modal immediately (no polling lag).
+  useEffect(() => {
+    const ws = openWS(getToken);
+    const off = ws.on("new_offer", (payload: any) => {
+      // Refresh list so the new task is reflected, then auto-select it.
+      const c = coords;
+      loadOffers(c.latitude, c.longitude).then(() => {
+        setSelectedOffer({
+          id: payload.task_id,
+          venue_name: payload.venue_name,
+          payout: payload.payout,
+          surge_multiplier: payload.surge_multiplier ?? 1.0,
+          surge_reason: "Direct dispatch",
+          est_duration_min: payload.est_duration_min,
+          customer_name: payload.customer_name,
+          distance_km: 0,
+          lat: payload.lat,
+          lon: payload.lon,
+          category: "Direct",
+        });
+      });
+    });
+    return () => { off(); ws.close(); };
+    // we deliberately don't include `coords` in deps — the WS lives for the screen's lifetime
+    // and reads coords from closure; the loadOffers call inside handles the latest values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   // Pulse animation for ONLINE indicator
   useEffect(() => {
@@ -127,8 +160,10 @@ export default function Dashboard() {
   };
 
   // Task offer countdown
+  // Auto-expire offer modal after 15s — paused while an accept is inflight so the
+  // user's tap isn't silently abandoned mid-request.
   useEffect(() => {
-    if (!selectedOffer) return;
+    if (!selectedOffer || accepting) return;
     setCountdown(15);
     const id = setInterval(() => {
       setCountdown((c) => {
@@ -140,23 +175,60 @@ export default function Dashboard() {
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [selectedOffer]);
+  }, [selectedOffer, accepting]);
 
   const acceptOffer = async () => {
+    // Guards: re-entry, no offer selected, must be online
+    if (accepting) return;
     if (!selectedOffer) return;
+    if (!online) {
+      Alert.alert("You're offline", "Go online before accepting offers.");
+      return;
+    }
+
+    setAccepting(true);
     try {
       const r = await dashboard.accept(selectedOffer.id);
+      const taskId = r?.task?.id;
+      if (!taskId) {
+        throw new Error("Server didn't return a task id. Please retry.");
+      }
+      // Clear modal then navigate. router.push is sync, so do it after state updates.
       setSelectedOffer(null);
-      router.push({ pathname: "/task/[id]", params: { id: r.task.id } });
+      router.push({ pathname: "/task/[id]", params: { id: taskId } });
     } catch (e: any) {
-      Alert.alert("Cannot accept", e.message);
+      // Map common failure modes to clear messages
+      const raw = e?.message ?? "";
+      let title = "Cannot accept";
+      let msg = raw || "Please try again.";
+      if (/already taken|409/i.test(raw)) {
+        title = "Just missed it";
+        msg = "Another stander accepted this offer first.";
+        // Refresh the list so the stale offer disappears
+        loadOffers(coords.latitude, coords.longitude).catch(() => {});
+        setSelectedOffer(null);
+      } else if (/network|fetch|timeout|failed to fetch/i.test(raw)) {
+        title = "Connection lost";
+        msg = "Check your internet and try again.";
+      } else if (/suspend/i.test(raw)) {
+        title = "Account suspended";
+      }
+      Alert.alert(title, msg);
+    } finally {
+      setAccepting(false);
     }
   };
 
   const rejectOffer = async () => {
+    if (accepting) return;
     if (!selectedOffer) return;
-    await dashboard.reject(selectedOffer.id);
+    const id = selectedOffer.id;
     setSelectedOffer(null);
+    try {
+      await dashboard.reject(id);
+    } catch {
+      // Reject is fire-and-forget UX-wise; the offer is gone from the user's view either way.
+    }
   };
 
   const onRefresh = async () => {
@@ -316,8 +388,8 @@ export default function Dashboard() {
                 </Row>
               </View>
               <Row style={{ marginTop: spacing.lg }} gap={12}>
-                <Btn title="PASS" onPress={rejectOffer} variant="ghost" style={{ flex: 1 }} testID="reject-offer-btn" />
-                <Btn title="ACCEPT" onPress={acceptOffer} variant="primary" style={{ flex: 2 }} testID="accept-offer-btn" />
+                <Btn title="PASS" onPress={rejectOffer} variant="ghost" style={{ flex: 1 }} testID="reject-offer-btn" disabled={accepting} />
+                <Btn title={accepting ? "Accepting..." : "ACCEPT"} onPress={acceptOffer} variant="primary" style={{ flex: 2 }} testID="accept-offer-btn" loading={accepting} disabled={accepting} />
               </Row>
             </View>
           </View>

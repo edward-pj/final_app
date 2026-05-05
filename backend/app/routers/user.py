@@ -17,6 +17,7 @@ from ..db import db
 from ..helpers import new_id, now_utc, iso, clean_doc, compute_surge
 from ..security import require_role
 from ..services.notify import push, add_timeline
+from ..services import realtime
 from ..settings import (
     PRICE_PER_MIN, WALLET_MIN_BALANCE, EXTENSION_BUFFER_RATIO, JWT_SECRET,
 )
@@ -41,6 +42,9 @@ class BookingCreate(BaseModel):
     duration_minutes: int
     instructions: Optional[str] = ""
     prompt_people_thresholds: List[int] = [10, 5, 1]
+    # Real, online driver to dispatch to. If set, only THIS driver sees the offer.
+    # If unset, the offer goes into the public pool (legacy behavior).
+    driver_principal_id: Optional[str] = None
 
 
 class ExtensionRequest(BaseModel):
@@ -145,6 +149,56 @@ async def standers_nearby(lat: float = 12.9716, lng: float = 77.5946,
     return out
 
 
+@router.get("/drivers/live")
+async def drivers_live(lat: float = 12.9716, lng: float = 77.5946,
+                       include_seed: bool = True,
+                       p: dict = Depends(require_role("user"))):
+    """Real, currently-online workers (filter: profile_worker.online == True).
+
+    The list updates client-side via the WS `presence` event whenever any
+    worker toggles their online status. Set include_seed=false to suppress
+    the demo SEED_STANDERS and only see real workers.
+    """
+    cursor = db.principals.find(
+        {"roles": "worker", "profile_worker.online": True,
+         "profile_worker.kyc_status": "approved"},
+        {"_id": 0, "id": 1, "phone": 1, "profile_worker": 1},
+    )
+    real = []
+    async for w in cursor:
+        prof = w.get("profile_worker") or {}
+        real.append({
+            "id": w["id"],  # this is a real principal_id — pass to /api/user/bookings as driver_principal_id
+            "kind": "worker",
+            "name": prof.get("full_name") or w["phone"][-4:],
+            "rating": 5.0,
+            "total_jobs": 0,
+            "avatar": None,
+            "lat": prof.get("last_lat") or lat,
+            "lng": prof.get("last_lon") or lng,
+            "badges": ["Live"],
+            "eta_minutes": 5,
+            "price_per_min": PRICE_PER_MIN,
+            "available": True,
+        })
+
+    if not include_seed:
+        return real
+
+    # Mock standers for demo when no real driver is online
+    seeded = []
+    for s in SEED_STANDERS:
+        seeded.append({
+            "id": s["id"], "kind": "seed",
+            "name": s["name"], "rating": s["rating"],
+            "total_jobs": s["total_jobs"], "avatar": s["avatar"],
+            "lat": lat + s["lat_offset"], "lng": lng + s["lng_offset"],
+            "badges": s["badges"], "eta_minutes": random.randint(5, 15),
+            "price_per_min": PRICE_PER_MIN, "available": True,
+        })
+    return real + seeded
+
+
 @router.get("/standers/{stander_id}")
 async def get_stander(stander_id: str, p: dict = Depends(require_role("user"))):
     s = next((x for x in SEED_STANDERS if x["id"] == stander_id), None)
@@ -192,9 +246,29 @@ async def create_booking(body: BookingCreate, p: dict = Depends(require_role("us
     if available < total_lock:
         raise HTTPException(400, f"Insufficient balance. Need ₹{total_lock}, available ₹{available}.")
 
-    stander = next((s for s in SEED_STANDERS if s["id"] == body.stander_id), None)
-    if not stander:
-        raise HTTPException(404, "Stander not found")
+    # Resolve the target. Two paths:
+    #   1. driver_principal_id set → real online worker (preferred). Validate they exist + online.
+    #   2. otherwise fall back to the seed catalogue for demo bookings.
+    real_driver = None
+    if body.driver_principal_id:
+        real_driver = await db.principals.find_one(
+            {"id": body.driver_principal_id, "roles": "worker",
+             "profile_worker.online": True, "profile_worker.kyc_status": "approved"},
+            {"_id": 0},
+        )
+        if not real_driver:
+            raise HTTPException(409, "Selected driver is no longer available. Please pick another.")
+        prof = real_driver.get("profile_worker") or {}
+        stander = {
+            "id": real_driver["id"],
+            "name": prof.get("full_name") or real_driver["phone"][-4:],
+            "avatar": None,
+            "rating": 5.0,
+        }
+    else:
+        stander = next((s for s in SEED_STANDERS if s["id"] == body.stander_id), None)
+        if not stander:
+            raise HTTPException(404, "Stander not found")
 
     booking_id = new_id()
     start = now_utc()
@@ -230,8 +304,9 @@ async def create_booking(body: BookingCreate, p: dict = Depends(require_role("us
     # ── Cross-app: mirror as a driver task so workers see it as an offer ──
     surge = compute_surge(body.destination_lat, body.destination_lng, body.category)
     payout_usd = round((base / 80.0) * surge["multiplier"], 2)  # rough INR→USD for demo
-    await db.tasks.insert_one({
-        "id": new_id(), "category": body.category, "venue_name": body.destination_name,
+    task_id = new_id()
+    task_doc = {
+        "id": task_id, "category": body.category, "venue_name": body.destination_name,
         "lat": body.destination_lat, "lon": body.destination_lng, "distance_km": 0.0,
         "base_payout": round(base / 80.0, 2),
         "surge_multiplier": surge["multiplier"], "surge_reason": surge["reason"],
@@ -239,9 +314,26 @@ async def create_booking(body: BookingCreate, p: dict = Depends(require_role("us
         "status": "open", "customer_name": (p.get("phone") or "")[-4:],
         "qr_secret": secrets.token_urlsafe(12),
         "booking_id": booking_id,
+        # When dispatched to a real driver, only they see this in /offers.
+        "assigned_worker_id": real_driver["id"] if real_driver else None,
         "created_at": iso(now_utc()),
         "offer_expires_at": iso(now_utc() + timedelta(minutes=5)),
-    })
+    }
+    await db.tasks.insert_one(task_doc)
+
+    # Real-time push to the targeted driver — they get a popup immediately, no polling delay.
+    if real_driver:
+        await realtime.send_to(real_driver["id"], "new_offer", {
+            "task_id": task_id,
+            "booking_id": booking_id,
+            "venue_name": body.destination_name,
+            "lat": body.destination_lat,
+            "lon": body.destination_lng,
+            "payout": payout_usd,
+            "surge_multiplier": surge["multiplier"],
+            "est_duration_min": body.duration_minutes,
+            "customer_name": (p.get("phone") or "")[-4:],
+        })
 
     await push(p["id"], "Booking Confirmed",
                f"{stander['name']} is on the way to {body.destination_name}.",

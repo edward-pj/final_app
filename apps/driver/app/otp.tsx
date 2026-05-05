@@ -18,16 +18,19 @@ export default function OtpScreen() {
   }, []);
 
   const verify = async (c?: string) => {
+    if (loading) return;
     const val = (c ?? code).trim();
     if (val.length !== 6) return;
     setLoading(true);
     try {
-      const { token, worker } = await auth.verifyOtp(phone as string, val);
+      const { token, user } = await auth.verifyOtp(phone as string, val);
+      if (!token) throw new Error("Server returned no token");
       await saveToken(token);
-      if (worker.kyc_status !== "approved") router.replace("/kyc");
-      else router.replace("/dashboard");
+      const kycStatus = user?.profile_worker?.kyc_status;
+      if (kycStatus === "approved") router.replace("/(tabs)/dashboard");
+      else router.replace("/kyc");
     } catch (e: any) {
-      Alert.alert("Invalid code", e.message);
+      Alert.alert("Couldn't verify code", e?.message ?? "Please try again.");
     } finally {
       setLoading(false);
     }

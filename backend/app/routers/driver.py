@@ -17,6 +17,7 @@ from ..db import db
 from ..helpers import new_id, now_utc, iso, clean_doc, haversine_km, compute_surge
 from ..security import require_role
 from ..services.notify import push, audit
+from ..services import realtime
 from ..settings import GEOFENCE_M
 
 router = APIRouter(prefix="/api/driver", tags=["driver"])
@@ -157,6 +158,14 @@ async def set_presence(body: OnlineStatus, p: dict = Depends(require_role("worke
     await db.principals.update_one({"id": p["id"]}, {"$set": update})
     if body.online and body.lat is not None:
         await seed_tasks_near(body.lat, body.lon, 6)
+    # Broadcast presence change to every connected user (drives the live driver list).
+    await realtime.broadcast_role("user", "presence", {
+        "driver_principal_id": p["id"],
+        "online": body.online,
+        "lat": body.lat,
+        "lon": body.lon,
+        "name": (w.get("full_name") or "").strip() or None,
+    })
     return {"ok": True}
 
 
@@ -166,7 +175,12 @@ async def get_offers(lat: float, lon: float, p: dict = Depends(require_role("wor
     if w.get("kyc_status") != "approved":
         return {"offers": [], "hint": "Complete KYC to see offers"}
     await seed_tasks_near(lat, lon, 6)
-    cursor = db.tasks.find({"status": "open"}, {"_id": 0})
+    # Drivers see: (a) tasks assigned specifically to them, plus (b) the public pool.
+    cursor = db.tasks.find(
+        {"status": "open",
+         "$or": [{"assigned_worker_id": p["id"]}, {"assigned_worker_id": None}]},
+        {"_id": 0},
+    )
     out = []
     async for t in cursor:
         t["distance_km"] = round(haversine_km(lat, lon, t["lat"], t["lon"]), 2)
@@ -197,6 +211,8 @@ async def accept_offer(body: AcceptOffer, p: dict = Depends(require_role("worker
         raise HTTPException(404, "Task not found")
     if t["status"] != "open":
         raise HTTPException(409, "Already taken")
+    if t.get("assigned_worker_id") and t["assigned_worker_id"] != p["id"]:
+        raise HTTPException(403, "This offer is assigned to another stander.")
     proof_interval = random.randint(5, 10)
     started = now_utc()
     await db.tasks.update_one({"id": body.task_id}, {"$set": {

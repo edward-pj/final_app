@@ -10,6 +10,8 @@ from .helpers import iso, now_utc
 from .routers import auth as auth_router
 from .routers import driver as driver_router
 from .routers import user as user_router
+from .routers import ws as ws_router
+from .services import realtime
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -36,6 +38,12 @@ app.add_middleware(
 app.include_router(auth_router.router)
 app.include_router(driver_router.router)
 app.include_router(user_router.router)
+app.include_router(ws_router.router)
+
+
+@app.get("/api/realtime/stats")
+async def realtime_stats():
+    return realtime.stats()
 
 
 @app.get("/api/health")
