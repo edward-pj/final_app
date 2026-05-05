@@ -1,0 +1,44 @@
+{
+  "summary": "QueueHero backend: 40/40 pytest tests passing (100%). Exhaustive coverage of auth (OTP mock), wallet (topup/min-balance/txns), standers/categories/destinations, full booking lifecycle (create→simulate-next through all 5 states→extend→QR→handoff→review with tip), chat auto-reply, notifications (list/mark-read/unread-count), disputes. Edge cases verified: unauthenticated 401, invalid OTP format, terms not accepted, topup <₹100 and >₹50k rejected, booking blocked when wallet <₹500, wrong QR rejected, rating out of range rejected, unknown stander 404. No `_id` leaked in any response.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/verify-otp", "issue": "Mock OTP logic accepts ANY 6-digit numeric code (not just 123456). First branch `if req.otp != MOCK_OTP and len(req.otp) != 6` raises 400 only when length != 6; any 6-digit string passes. Intentional per code comment ('Accept MOCK_OTP or any 6-digit for flexibility') but may need tightening for production."},
+      {"endpoint": "POST /api/bookings/{id}/extend", "issue": "Uses datetime.fromisoformat on stored ISO string which already has timezone; ok in py3.11 but fragile if format changes. Works fine currently."},
+      {"endpoint": "POST /api/bookings/{id}/review", "issue": "Tip deduction happens AFTER review is inserted in db.reviews. If tip fails (insufficient balance), review record still exists but booking.reviewed is not set. Minor data-consistency smell — consider validating balance before insert or wrapping in a transaction."},
+      {"endpoint": "_settle_booking", "issue": "Computes elapsed_min using `max(1, ...)`; a freshly-created booking settled within <60s will be charged for 1 minute (₹5). Acceptable but worth noting."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_queuehero_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Optional: tighten OTP verification to only accept MOCK_OTP in dev or actual verified code in prod (currently any 6-digit numeric passes).",
+    "Optional: validate tip amount against available balance before inserting review document to avoid orphan review on failure.",
+    "Code review: server.py is 880 lines — consider splitting into routers (auth, wallet, bookings, chat, notifications, disputes) for maintainability."
+  ],
+  "critical_code_review_comments": [
+    "server.py > 700 lines — should be modularised into routers.",
+    "CORS uses allow_origins=['*'] with allow_credentials=True, which browsers ignore for credentialed requests. Fine for this mobile app (Bearer token, not cookies), but worth noting.",
+    "get_current_user imports hashlib inside rotating_qr_token — move import to module top for clarity.",
+    "No pagination on /api/bookings (hard limit 200) or /api/notifications (100) — fine for MVP."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py (new)",
+    "/app/backend/tests/test_queuehero_api.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not_tested_per_request"},
+  "seed_data_creation": "Each test run registers fresh random 10-digit phone users via mocked OTP. No prod data modified. Test data prefixed with TEST_ in disputes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend is fully green. Tests live at /app/backend/tests/test_queuehero_api.py using pytest. BASE_URL resolved from EXPO_BACKEND_URL (falls back to EXPO_PUBLIC_BACKEND_URL which is the public preview URL). All endpoints require Bearer token except /api/auth/send-otp, /api/auth/verify-otp, /api/categories, /api/. Frontend not tested in this iteration.",
+  "rca_of_issue": "N/A — no issues to RCA. All 40 tests passed on first run. Mocked APIs (Twilio OTP, Stripe topup, Stander simulate-next) behave per spec."
+}

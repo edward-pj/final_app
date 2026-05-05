@@ -1,0 +1,161 @@
+{
+  "theme": "DARK",
+  "archetype": "Performance Pro (Tactical Urban Logistics)",
+  "colors": {
+    "background": {
+      "base": "#000000",
+      "elevated": "#121214",
+      "overlay": "#1C1C1F",
+      "glass": "rgba(255, 255, 255, 0.05)"
+    },
+    "brand": {
+      "primary": "#007AFF",
+      "primary_hover": "#3395FF",
+      "accent": "#FF9500",
+      "success": "#32D74B",
+      "error": "#FF453A",
+      "warning": "#FF9F0A"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#71717A",
+      "inverse": "#000000"
+    },
+    "border": {
+      "subtle": "rgba(255, 255, 255, 0.1)",
+      "active": "#007AFF"
+    }
+  },
+  "typography": {
+    "font_families": {
+      "heading": "Outfit",
+      "body": "Manrope",
+      "mono": "JetBrains Mono"
+    },
+    "scale": {
+      "h1": "36px",
+      "h2": "28px",
+      "h3": "22px",
+      "h4": "18px",
+      "body": "16px",
+      "small": "14px",
+      "xs": "12px"
+    },
+    "weights": {
+      "regular": "400",
+      "medium": "500",
+      "bold": "700"
+    },
+    "letter_spacing": {
+      "heading": "-0.02em",
+      "caps": "0.1em"
+    }
+  },
+  "spacing": {
+    "unit": 4,
+    "p_sm": "8px",
+    "p_md": "16px",
+    "p_lg": "24px",
+    "p_xl": "32px",
+    "p_2xl": "48px"
+  },
+  "border_radius": {
+    "sm": "8px",
+    "md": "12px",
+    "lg": "20px",
+    "pill": "9999px"
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#007AFF] text-white rounded-lg px-6 py-4 font-bold items-center justify-center",
+      "secondary": "bg-[#1C1C1F] border border-white/10 text-white rounded-lg px-6 py-4 font-medium items-center justify-center",
+      "danger": "bg-[#FF453A] text-white rounded-lg px-6 py-4 font-bold items-center justify-center"
+    },
+    "cards": {
+      "base": "bg-[#121214] border border-white/10 rounded-xl p-6",
+      "glass": "bg-white/5 border border-white/10 rounded-xl p-6",
+      "photo_proof": "bg-[#1C1C1F] border border-white/10 rounded-xl overflow-hidden mt-3"
+    },
+    "timeline": {
+      "container": "ml-2 border-l-2 border-white/10 pl-6 py-2 relative",
+      "node_active": "absolute -left-[9px] top-2 w-4 h-4 rounded-full bg-[#007AFF] shadow-[0_0_12px_rgba(0,122,255,0.6)]",
+      "node_inactive": "absolute -left-[9px] top-2 w-4 h-4 rounded-full border-2 border-white/20 bg-[#121214]",
+      "line_active": "w-0.5 bg-[#007AFF]",
+      "line_inactive": "w-0.5 bg-white/10"
+    },
+    "wallet_card": {
+      "container": "bg-[#1C1C1F] border border-white/10 rounded-2xl p-6 overflow-hidden relative",
+      "balance_text": "text-[40px] font-bold text-white tracking-tight",
+      "warning_banner": "bg-[#FF9F0A]/20 border border-[#FF9F0A]/50 px-4 py-3 rounded-lg mt-4 flex-row items-center",
+      "warning_text": "text-[#FF9F0A] text-sm ml-2 font-medium"
+    },
+    "qr_handoff": {
+      "container": "bg-white p-8 rounded-2xl items-center justify-center w-full",
+      "instruction": "text-[#A1A1AA] text-center mt-4 text-sm"
+    },
+    "map": {
+      "style": "dark",
+      "pin_stander": "bg-[#007AFF] w-12 h-12 rounded-full border-[3px] border-white items-center justify-center shadow-lg",
+      "pin_destination": "bg-[#FF9500] w-10 h-10 rounded-full border-[3px] border-white items-center justify-center"
+    },
+    "bottom_sheet": {
+      "container": "bg-[#121214] border-t border-white/10 rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.5)] p-6",
+      "handle": "w-12 h-1 bg-white/20 rounded-full self-center mb-6"
+    },
+    "chat": {
+      "bubble_user": "bg-[#007AFF] rounded-2xl rounded-tr-sm px-4 py-3 max-w-[80%] self-end",
+      "bubble_stander": "bg-[#1C1C1F] border border-white/10 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[80%] self-start"
+    },
+    "rating_stars": {
+      "active": "text-[#FF9500]",
+      "inactive": "text-white/20"
+    }
+  },
+  "micro_interactions": {
+    "booking_confirmation": "Haptic success pulse + checkmark draw animation using Lottie",
+    "qr_rotation": "3D flip animation revealing the QR code from the booking summary card",
+    "timeline_reveal": "Staggered fade-up and slide-in for each step, with active step pulsing",
+    "button_press": "Scale down to 95% + spring animation on release",
+    "pull_to_refresh": "Haptic feedback with a spinner icon matching the primary accent color"
+  },
+  "empty_states": {
+    "no_bookings": "Abstract urban graphic (line art) with text 'No active queue stands.'",
+    "wallet_empty": "Ghosted wallet icon with text 'Top up to book a stander. Minimum ₹500 required.'"
+  },
+  "screens": {
+    "home_discovery": "Full screen map with dark mode tiles. Stander pins live update. Bottom sheet peeks showing quick destination search.",
+    "booking_creation": "Step-by-step bottom sheet. 30m/1h time picker segments, destination input, visual fare breakdown.",
+    "live_tracking": "Map takes top 50%. Bottom 50% is a persistent sheet with Timeline Photo Proofs (expandable cards with metadata), ETA, and Chat/Call buttons.",
+    "review_tip": "Modal popup with 5 big interactive stars, text input for review, and horizontal scroll list of chip options for tips (₹20, ₹50, ₹100, Custom).",
+    "wallet": "Top level wallet card showing balance. Bold text. Warning banner directly below if under ₹500. Transaction history list below."
+  },
+  "image_urls": [
+    {
+      "category": "map_background",
+      "url": "https://images.unsplash.com/photo-1612043743114-d19a560b70eb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHxkYXJrJTIwbW9kZSUyMG1hcCUyMGludGVyZmFjZSUyMGNpdHl8ZW58MHx8fHwxNzc2ODgzNzU3fDA&ixlib=rb-4.1.0&q=85",
+      "description": "aerial view of city buildings during night time"
+    },
+    {
+      "category": "waiting_in_line_hero",
+      "url": "https://images.pexels.com/photos/12608637/pexels-photo-12608637.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Nighttime street view with people at a crosswalk"
+    },
+    {
+      "category": "waiting_in_line_proof",
+      "url": "https://images.pexels.com/photos/2856023/pexels-photo-2856023.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Nighttime street scene with people waiting at an urban tram stop under a lit shelter."
+    }
+  ],
+  "instructions_to_main_agent": [
+    "This is an Expo React Native mobile app.",
+    "Do NOT use HTML/Web specific components (like div, span). Map these guidelines to View, Text, TouchableOpacity, ScrollView, etc.",
+    "Use standard React Native styling principles (Tailwind via NativeWind or StyleSheet). The class strings provided correspond to Tailwind utilities but adapt them to NativeWind.",
+    "All navigation must use standard bottom tabs (Home, Bookings, Wallet, Profile) and Stack Navigators for detail screens.",
+    "Icons must be imported from lucide-react-native.",
+    "Enforce the ₹500 minimum wallet balance check explicitly on the Wallet Screen and Booking Screen.",
+    "The QR code container must ALWAYS have a white background so it is readable by external scanners, despite the system dark theme.",
+    "Ensure all interactive elements have data-testid attributes (e.g., data-testid='book-stander-btn').",
+    "Timeline steps should display images from the photo proofs array if available."
+  ]
+}

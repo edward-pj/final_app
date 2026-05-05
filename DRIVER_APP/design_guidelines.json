@@ -1,0 +1,83 @@
+{
+  "theme": "dark",
+  "archetype": "2 (Performance Pro)",
+  "color_palette": {
+    "background_base": "#000000",
+    "background_surface": "#121212",
+    "background_surface_elevated": "#1E1E1E",
+    "accent_primary": "#CCFF00",
+    "accent_warning_surge": "#FF3B30",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A0A0A0",
+    "border_muted": "#2A2A2A",
+    "success": "#34C759"
+  },
+  "typography": {
+    "display_font": "Oswald",
+    "body_font": "Manrope",
+    "sizes": {
+      "display_hero": 56,
+      "h1": 32,
+      "h2": 24,
+      "h3": 18,
+      "body_large": 16,
+      "body_base": 14,
+      "caption": 12
+    }
+  },
+  "spacing_and_layout": {
+    "grid_base": 8,
+    "screen_padding": 16,
+    "card_padding": 16,
+    "gap_small": 8,
+    "gap_medium": 16,
+    "gap_large": 24,
+    "touch_target_min": 44,
+    "border_radius": {
+      "button": 24,
+      "card": 12,
+      "tag": 4
+    }
+  },
+  "component_rules": {
+    "buttons": "Main CTAs must use background_base or accent_primary. If background_base, use a 1px solid accent_primary border. Ensure text is high contrast. Primary actions use solid accent_primary with background_base text color. Height must be >= 48px.",
+    "task_offer_modal": "Must pop over map. Use true black (#000000) for modal surface, with a 1px border of accent_primary to draw immediate attention. Include a prominent numeric countdown timer using display_font.",
+    "bottom_sheet": "Used for the live dashboard and active task details. Surface should be #121212. Include a subtle drag handle #2A2A2A. Do not obscure the upper 40% of the map.",
+    "earnings_display": "Always use Oswald for dollar amounts. Size should be massive (h1 or display_hero) to emphasize the money-earning aspect of the gig. Left-align most numbers.",
+    "surge_badge": "Use accent_warning_surge for background with text_primary. Use pill shape (radius: 999).",
+    "proof_camera_overlay": "Use absolute positioning over the camera view. Include a green/lime watermark at the bottom with standard info: Lat/Long, Timestamp, Job ID. Include framing crosshairs."
+  },
+  "icons": {
+    "library": "@expo/vector-icons",
+    "families": "Ionicons and MaterialCommunityIcons",
+    "style": "Outline variants preferred unless denoting active tab. Color defaults to text_primary, or accent_primary for active states."
+  },
+  "images": {
+    "onboarding_illustration": {
+      "url": "https://images.pexels.com/photos/36898814/pexels-photo-36898814.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Rain-soaked streets reflecting vibrant neon lights in a city at night, used for atmospheric onboarding background."
+    },
+    "map_placeholder": {
+      "url": "https://images.pexels.com/photos/10560947/pexels-photo-10560947.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Aerial view of a city illuminated at night, used if map cannot load or for static map graphics."
+    },
+    "profile_avatar": {
+      "url": "https://images.pexels.com/photos/33670852/pexels-photo-33670852.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Smiling worker in reflective uniform at night, used as default user avatar in profile."
+    },
+    "camera_ui_background": {
+      "url": "https://images.pexels.com/photos/3035174/pexels-photo-3035174.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Hands holding a smartphone to take a photo of lights, used as a placeholder/instruction graphic for the Proof Camera screen."
+    }
+  },
+  "testing_attributes": "All interactive and key informational elements MUST include a testID attribute (React Native equivalent of data-testid). Use kebab-case, role-based names (e.g., testID='accept-task-button').",
+  "instructions_to_main_agent": [
+    "This is a React Native Expo application. DO NOT generate web HTML/CSS. Use React Native components (View, Text, StyleSheet) and safe areas.",
+    "Implement navigation using Expo Router (Tabs and Stack navigation).",
+    "Use Oswald for all numeric values indicating earnings, payouts, or timers. Use Manrope for everything else.",
+    "Ensure all screens respect the 'dark-first' gritty aesthetic. Avoid white backgrounds completely. The base background of every screen should be #000000.",
+    "For the map, if react-native-maps is used, configure the customMapStyle to a dark theme. If mocked, use the map_placeholder image covering 60%+ of the screen.",
+    "Task Offer Card should be a prominently styled modal that demands attention, leveraging the electric lime and fiery orange colors.",
+    "Do not forget to implement the camera watermark overlay as requested for the Active Task / Proof Camera screen."
+  ]
+}
